@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#172c3c"><title>Снежный шар · 3D / WebAR</title><link rel="stylesheet" href="style.css?v=2"></head>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#172c3c"><title>Снежный шар · 3D / WebAR</title><link rel="stylesheet" href="style.css?v=3"></head>
 <body>
+<video id="camera" muted playsinline aria-hidden="true"></video>
 <canvas id="world" aria-label="Интерактивная трехмерная зимняя сцена"></canvas>
 <header><div class="title"><span class="eyebrow"><span class="dot"></span> СНЕЖНЫЙ ШАР</span><h1>Зимняя сказка</h1></div><button id="info" class="icon" aria-label="Управление">?</button></header>
-<a id="appleAR" rel="ar" href="assets/snowglobe.usdz" aria-label="Поставить 3D-модель в пространстве на iPhone" hidden><img src="assets/apple-ar.png" alt="AR на iPhone"></a>
+<button id="appleAR" hidden><img src="assets/apple-ar.png" alt=""><span id="arLabel">AR на iPhone</span></button>
 <div id="loading" role="status"><div class="loader"></div><strong>Загружаем зимний мир</strong><small>Подготовка 3D-модели…</small></div>
 <div id="notice" role="status" hidden></div>
 <div id="hint">Проведите по экрану, чтобы осмотреться</div>
@@ -14,5 +15,5 @@
 <div class="actions"><button id="recenter" class="icon" aria-label="Сбросить положение" title="Сбросить положение">⌖</button><button id="gyro" class="icon" aria-label="Осмотреться движением телефона" title="Поворот телефона">⛶</button><button id="snow" class="icon snow active" aria-label="Включить или выключить снег" title="Снег">❄</button></div>
 </div>
 <nav class="modes" aria-label="Режим просмотра"><button id="inside" class="selected"><span>◉</span> Внутри</button><button id="outside"><span>◯</span> Шар</button></nav>
-<section id="help" class="panel" hidden><button id="closeHelp" class="icon close" aria-label="Закрыть">×</button><h2>Как управлять</h2><p><strong>Внутри:</strong> перетаскивайте изображение для поворота камеры, используйте стрелки или WASD для прогулки.</p><p><strong>Шар:</strong> вращайте модель пальцем, масштабируйте двумя пальцами или колесом мыши.</p><p id="appleHelp" hidden>Чтобы разместить шар в комнате, нажмите «AR на iPhone».</p><button id="understood" class="primary">Понятно</button></section>
-<script src="start.js"></script><script src="app.js?v=2" defer></script></body></html>
+<section id="help" class="panel" hidden><button id="closeHelp" class="icon close" aria-label="Закрыть">×</button><h2>Как управлять</h2><p><strong>Внутри:</strong> перетаскивайте изображение для поворота камеры, используйте стрелки или WASD для прогулки.</p><p><strong>Шар:</strong> вращайте модель пальцем, масштабируйте двумя пальцами или колесом мыши.</p><p id="appleHelp" hidden><strong>AR на iPhone:</strong> разрешите доступ к камере и датчикам. Поворачивайте телефон, чтобы осмотреться, и ходите стрелками внутри купола. Масштаб фиксирован.</p><button id="understood" class="primary">Понятно</button></section>
+<script src="start.js"></script><script src="app.js?v=3" defer></script></body></html>

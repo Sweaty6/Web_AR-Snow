@@ -33,7 +33,7 @@ float az=atan(d.z,d.x);vec2 st=vec2(az*98.,asin(d.y)*106.);vec2 cell=floor(st);v
 float band=.32+.10*sin(az*2.7+.3)+.055*sin(az*5.7);float ab=exp(-pow((d.y-band)/.07,2.));float curtain=(.6+.4*sin(az*19.+sin(az*7.)*1.5+time*.13));sky+=vec3(.07,.32,.28)*ab*curtain*smoothstep(-.4,.7,sin(az+1.3));
 float moon=pow(max(0.,dot(d,normalize(vec3(-.39,.6,-.49)))),2400.);float halo=pow(max(0.,dot(d,normalize(vec3(-.39,.6,-.49)))),55.);sky+=vec3(.8,.87,.82)*moon+vec3(.12,.17,.22)*halo;
 frag=vec4(sky,1.);}`);
-const glassP=program(`layout(location=0)in vec3 position;layout(location=1)in vec3 normal;uniform mat4 vp;out vec3 pos,nrm;void main(){pos=position;nrm=normal;gl_Position=vp*vec4(position,1.);}`,`precision highp float;in vec3 pos,nrm;uniform vec3 eye;out vec4 frag;void main(){vec3 n=normalize(nrm),v=normalize(eye-pos);float nd=abs(dot(n,v)),f=pow(1.-nd,3.8);vec3 r=reflect(-v,n);float highlight=pow(max(0.,dot(r,normalize(vec3(-.46,.72,.44)))),90.)*.43;float strip=exp(-pow((r.x+.66)/.033,2.))*smoothstep(-.38,.68,r.y)*.13;float a=f*.49+highlight+strip+.022;frag=vec4(mix(vec3(.55,.79,.90),vec3(.92,.98,1.),clamp(highlight+strip,0.,1.)),clamp(a,0.,.77));}`);
+const glassP=program(`layout(location=0)in vec3 position;layout(location=1)in vec3 normal;uniform mat4 vp;out vec3 pos,nrm;void main(){pos=position;nrm=normal;gl_Position=vp*vec4(position,1.);}`,`precision highp float;in vec3 pos,nrm;uniform vec3 eye;out vec4 frag;void main(){vec3 n=normalize(nrm),v=normalize(eye-pos);float nd=abs(dot(n,v)),f=pow(1.-nd,3.8);vec3 r=reflect(-v,n);float highlight=pow(max(0.,dot(r,normalize(vec3(-.46,.72,.44)))),90.)*.43;float strip=exp(-pow(abs(r.x+.66)/.033,2.))*smoothstep(-.38,.68,r.y)*.13;float a=f*.49+highlight+strip+.022;frag=vec4(mix(vec3(.55,.79,.90),vec3(.92,.98,1.),clamp(highlight+strip,0.,1.)),clamp(a,0.,.77));}`);
 const snowP=program(`layout(location=0)in vec4 seed;uniform mat4 vp;uniform float time,pixels,scale;out float brightness;void main(){float a=seed.x*6.283185;float y=mod(seed.z*11.4-time*(.36+seed.w*.75)+30.,11.4);float radius=sqrt(seed.y)*min(8.0,sqrt(max(0.,87.-pow(y+.12-4.1,2.)))-.25);vec3 p=vec3(cos(a)*radius+sin(time*.60+seed.x*22.+y*.7)*.30,y+.12,sin(a)*radius+cos(time*.45+seed.y*30.)*.24);gl_Position=vp*vec4(p,1.);gl_PointSize=clamp(pixels*scale*(.009+seed.w*.015)/max(.08,gl_Position.w),1.1,9.0);brightness=.52+seed.w*.43;}`,`precision mediump float;in float brightness;out vec4 frag;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;frag=vec4(.91,.98,1.,brightness*(1.-smoothstep(.23,1.,d)));}`);
 const glowP=program(`layout(location=0)in vec3 p;uniform mat4 vp;uniform float pixels,scale;void main(){gl_Position=vp*vec4(p,1.);gl_PointSize=clamp(pixels*scale*.43/max(.1,gl_Position.w),3.,120.);}`,`precision mediump float;out vec4 frag;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;frag=vec4(1.,.55,.19,exp(-r*r*5.5)*.24);}`);
 let meshes=[],glass,flakes,glows,shadowTex,shadowFbo,ready=false;
@@ -63,16 +63,16 @@ async function loadModel(){
  gl.viewport(0,0,res,res);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.colorMask(false,false,false,false);gl.clear(gl.DEPTH_BUFFER_BIT);use(depthP);m4(depthP,'vp',lightVP);for(let m of meshes)draw(m);gl.colorMask(true,true,true,true);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
  ready=true;$('loading').hidden=true;setTimeout(()=>{$('hint').style.opacity='0'},6000);document.body.dataset.ready='true';console.info('SnowGlobe: '+meshes.length+' real GLB meshes loaded.');
 }
-let mode='inside',snow=true,eye=[-.12,1.68,6.20],yaw=-.10,pitch=.015,orbitYaw=.30,orbitPitch=.30,orbitDist=33,gyroEnabled=false,orientationBase=null,orientationLatest=null,noticeTimer=0,keys=new Set(),buttonDirs=new Set(),last=0;
+let mode='inside',snow=true,eye=[-.12,1.68,6.20],yaw=-.10,pitch=.015,orbitYaw=.30,orbitPitch=.30,orbitDist=33,gyroEnabled=false,orientationBase=null,noticeTimer=0,keys=new Set(),buttonDirs=new Set(),last=0;
 function notify(msg,ms=4300){clearTimeout(noticeTimer);$('notice').textContent=msg;$('notice').hidden=false;noticeTimer=setTimeout(()=>$('notice').hidden=true,ms);}
 function hint(msg){$('hint').textContent=msg;$('hint').style.opacity='1';setTimeout(()=>$('hint').style.opacity='0',5000);}
-function reset(){eye=[-.12,1.68,6.20];yaw=-.10;pitch=.015;orbitYaw=.30;orbitPitch=.30;orbitDist=33;orientationBase=null;orientationLatest=null;}
+function reset(){eye=[-.12,1.68,6.20];yaw=-.10;pitch=.015;orbitYaw=.30;orbitPitch=.30;orbitDist=33;orientationBase=null;}
 const walkHint = matchMedia('(pointer: fine)').matches
   ? 'Ходьба — WASD или стрелки · Обзор — мышью'
   : 'Поворот — пальцем · Прогулка — стрелками';
 $('hint').textContent = walkHint;
 
-function select(m){mode=m;document.body.dataset.mode=m;for(let id of ['inside','outside'])$(id).classList.toggle('selected',m===id);$('walkControls').style.visibility=m==='inside'?'visible':'hidden';$('gyro').style.display=m==='inside'?'grid':'none';if(m==='inside'){reset();hint(walkHint);}else if(m==='outside'){orbitDist=33;hint('Вращайте шар · сводите пальцы для масштаба');}}
+function select(m){if(domeSession)return;mode=m;document.body.dataset.mode=m;for(let id of ['inside','outside'])$(id).classList.toggle('selected',m===id);$('walkControls').style.visibility=m==='inside'?'visible':'hidden';$('gyro').style.display=m==='inside'?'grid':'none';if(m==='inside'){reset();hint(walkHint);}else if(m==='outside'){orbitDist=33;hint('Вращайте шар · сводите пальцы для масштаба');}}
 function forward(){return [Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)];}
 function movement(dt){if(mode!=='inside')return;let a=0,b=0;if(keys.has('KeyW')||keys.has('ArrowUp')||buttonDirs.has('up'))a++;if(keys.has('KeyS')||keys.has('ArrowDown')||buttonDirs.has('down'))a--;if(keys.has('KeyD')||keys.has('ArrowRight')||buttonDirs.has('right'))b++;if(keys.has('KeyA')||keys.has('ArrowLeft')||buttonDirs.has('left'))b--;
  if(!a&&!b)return;let step=dt*2.35/Math.max(1,Math.hypot(a,b)),xx=eye[0]+step*(Math.sin(yaw)*a+Math.cos(yaw)*b),zz=eye[2]+step*(-Math.cos(yaw)*a+Math.sin(yaw)*b);
@@ -83,7 +83,7 @@ function movement(dt){if(mode!=='inside')return;let a=0,b=0;if(keys.has('KeyW')|
 function camera(){if(mode==='inside'){let f=forward();return{eye:[...eye],f,view:view(eye,add(eye,f)),fov:73*Math.PI/180};}
  let d=orbitDist;let center=[0,5.6,0],p=[d*Math.cos(orbitPitch)*Math.sin(orbitYaw),center[1]+d*Math.sin(orbitPitch),d*Math.cos(orbitPitch)*Math.cos(orbitYaw)],f=unit(sub(center,p));return{eye:p,f,view:view(p,center),fov:48*Math.PI/180};}
 function render(vp,camEye,f,aspect,fov,clock,drawGlass=false,scale=1){gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- {gl.disable(gl.DEPTH_TEST);gl.depthMask(false);use(skyP);let r=unit(cross(f,[0,1,0])),u=cross(r,f);v3(skyP,'forward',f);v3(skyP,'right',r);v3(skyP,'up',u);f1(skyP,'ratio',aspect);f1(skyP,'tanFov',Math.tan(fov/2));f1(skyP,'time',clock);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);}
+ if(!domeSession?.active){gl.disable(gl.DEPTH_TEST);gl.depthMask(false);use(skyP);let r=unit(cross(f,[0,1,0])),u=cross(r,f);v3(skyP,'forward',f);v3(skyP,'right',r);v3(skyP,'up',u);f1(skyP,'ratio',aspect);f1(skyP,'tanFov',Math.tan(fov/2));f1(skyP,'time',clock);gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);}
  use(meshP);m4(meshP,'vp',vp);m4(meshP,'lightVP',lightVP);v3(meshP,'eye',camEye);v3(meshP,'light',LIGHT);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadowTex);i1(meshP,'shadowMap',0);
  for(let m of meshes){v3(meshP,'color',m.color);v3(meshP,'emission',m.emission);f1(meshP,'metallic',m.metallic);draw(m);}
  gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -96,7 +96,7 @@ function loop(t){requestAnimationFrame(loop);if(!ready)return;let dt=Math.min(.2
  let c=camera(),a=w/h;if(gl){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);}
  // Fit globe to portrait screens by widening vertical FOV, without distorting geometry.
  if(mode!=='inside'&&a<.84)c.fov=2*Math.atan(Math.tan(c.fov/2)/Math.max(.49,a)*.88);
- if(gl)render(mm(perspective(c.fov,a,.06,110),c.view),c.eye,c.f,a,c.fov,t/1000,mode!=='inside');else renderSoftware(c,w,h,t/1000);
+ if(gl)render(mm(perspective(c.fov,a,.06,110),c.view),c.eye,c.f,a,c.fov,t/1000,mode==='outside'||domeSession?.active);else renderSoftware(c,w,h,t/1000);
 }
 function rotate(dx,dy){if(mode==='inside'){yaw+=dx*-.0048;pitch=clamp(pitch+dy*.0042,-1.25,1.25);}else{orbitYaw-=dx*.006;orbitPitch=clamp(orbitPitch+dy*.0048,-.10,1.13);}}
 let pointers=new Map(),pinch=0;
@@ -119,15 +119,124 @@ window.addEventListener('blur', () => {
 });
 for(let b of document.querySelectorAll('[data-dir]')){let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);buttonDirs.add(d);$('hint').style.opacity='0';});for(let evt of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(evt,()=>buttonDirs.delete(d));}
 $('inside').onclick=()=>select('inside');$('outside').onclick=()=>select('outside');$('recenter').onclick=()=>{reset();hint('Исходное положение');};$('snow').onclick=()=>{snow=!snow;$('snow').classList.toggle('active',snow);};$('info').onclick=()=>$('help').hidden=false;$('closeHelp').onclick=$('understood').onclick=()=>$('help').hidden=true;
-function orientation(e){if(!gyroEnabled||mode!=='inside'||e.alpha==null||e.beta==null)return;if(!orientationBase){orientationBase={alpha:e.alpha,beta:e.beta,yaw,pitch};return;}let d=((e.alpha-orientationBase.alpha+540)%360-180)*Math.PI/180;yaw=orientationBase.yaw-d;pitch=clamp(orientationBase.pitch+(e.beta-orientationBase.beta)*Math.PI/180,-1.24,1.24);}
-window.addEventListener('deviceorientation',orientation);
-$('gyro').onclick=async()=>{if(gyroEnabled){gyroEnabled=false;orientationBase=null;$('gyro').classList.remove('active');return;}
- try{if(typeof DeviceOrientationEvent==='undefined')throw Error('Датчик недоступен');if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error('Нет разрешения на датчик');gyroEnabled=true;orientationBase=null;$('gyro').classList.add('active');notify('Поворачивайте телефон, чтобы осмотреться.');}catch(e){notify('Датчик ориентации недоступен. Используйте управление пальцем.');}};
+// Project the rear camera axis onto the horizon. This also handles a phone
+// held sideways, where beta alone no longer describes the viewing angle.
+function orientation({alpha, beta, gamma}) {
+  if (!gyroEnabled || mode !== 'inside' || alpha == null || beta == null || gamma == null) return;
+  const radians = Math.PI / 180;
+  const tilt = beta * radians;
+  const roll = gamma * radians;
+  const heading = Math.atan2(-Math.sin(roll), Math.sin(tilt) * Math.cos(roll)) - alpha * radians;
+  const elevation = Math.asin(-Math.cos(tilt) * Math.cos(roll));
+  if (orientationBase) {
+    const delta = heading - orientationBase.heading;
+    yaw += Math.atan2(Math.sin(delta), Math.cos(delta));
+    pitch = clamp(pitch + elevation - orientationBase.elevation, -1.24, 1.24);
+  }
+  orientationBase = {heading, elevation};
+}
+window.addEventListener('deviceorientation', orientation);
+
+async function allowOrientation() {
+  if (!window.DeviceOrientationEvent) return false;
+  try {
+    return !DeviceOrientationEvent.requestPermission ||
+      await DeviceOrientationEvent.requestPermission() === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+function setGyro(enabled) {
+  gyroEnabled = enabled;
+  orientationBase = null;
+  $('gyro').classList.toggle('active', enabled);
+}
+
+$('gyro').onclick = async () => {
+  if (gyroEnabled) return setGyro(false);
+  const allowed = await allowOrientation();
+  if (domeSession) return;
+  setGyro(allowed);
+  notify(allowed ? 'Поворачивайте телефон, чтобы осмотреться.' :
+    'Датчик ориентации недоступен. Используйте управление пальцем.');
+};
+
 const appleAR = $('appleAR');
-if (appleAR.relList.supports?.('ar')) {
+const cameraFeed = $('camera');
+let domeSession = null;
+if (document.createElement('a').relList.supports?.('ar')) {
   appleAR.hidden = false;
   $('appleHelp').hidden = false;
 }
+
+function stopDome(message) {
+  if (!domeSession) return;
+  const session = domeSession;
+  domeSession = null;
+  clearTimeout(session.timer);
+  cameraFeed.srcObject?.getTracks().forEach(track => track.stop());
+  cameraFeed.srcObject = null;
+  document.body.classList.remove('in-dome');
+  $('arLabel').textContent = 'AR на iPhone';
+  $('notice').hidden = true;
+  setGyro(session.previousGyro);
+  select(session.previousMode);
+  if (message) notify(message);
+}
+
+async function startDome() {
+  const session = {previousMode: mode, previousGyro: gyroEnabled, active: false};
+  // Reuse the walking camera and its snow-island boundary throughout AR.
+  select('inside');
+  setGyro(false);
+  domeSession = session;
+  document.body.classList.add('in-dome');
+  $('arLabel').textContent = 'Отмена';
+  notify('Разрешите доступ к камере и датчикам движения.', 20000);
+  session.timer = setTimeout(() => stopDome('Камера не запустилась. Попробуйте ещё раз.'), 20000);
+  try {
+    const allowed = await allowOrientation();
+    if (session !== domeSession) return;
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}
+    });
+    if (session !== domeSession) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    const track = stream.getVideoTracks()[0];
+    track.addEventListener('ended', () => {
+      if (session === domeSession) stopDome('Камера отключена.');
+    }, {once: true});
+    cameraFeed.srcObject = stream;
+    await cameraFeed.play();
+    if (session !== domeSession) return;
+    clearTimeout(session.timer);
+    session.active = true;
+    setGyro(allowed);
+    $('notice').hidden = true;
+    $('arLabel').textContent = 'Выйти из AR';
+    hint(allowed ? 'Осмотр — телефоном · Ходьба — стрелками' : 'Осмотр — пальцем · Ходьба — стрелками');
+  } catch {
+    if (session === domeSession) stopDome('Проверьте доступ к камере в настройках Safari.');
+  }
+}
+
+appleAR.onclick = () => {
+  if (domeSession) stopDome();
+  else if (ready) startDome();
+};
+window.addEventListener('pagehide', () => stopDome());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopDome();
+});
+
+// Safari can zoom the page even if the 3D camera ignores pinch gestures.
+document.addEventListener('gesturestart', event => {
+  if (domeSession) event.preventDefault();
+}, {passive: false});
 
 let softwareQuality=850,soft=null,softFrame=0,softRaster=null,softSnow=[],softStars=[],lastPaint=0;
 async function loadSoftware(){let r=await fetch('assets/snowglobe-lod.bin', {signal: modelRequest.signal});if(!r.ok)throw Error('LOD unavailable');let b=await r.arrayBuffer(),head=new Uint32Array(b,0,2),nv=head[0],nt=head[1],v=new Float32Array(b,8,nv*3),idx=new Uint32Array(b,8+nv*12,nt*3),col=new Uint32Array(b,8+nv*12+nt*12,nt);
@@ -139,7 +248,8 @@ function renderSoftware(c,w,h,t){
  if(t-lastPaint<.035)return;lastPaint=t;const ts=performance.now(),S=soft,near=.075,F=h*.5/Math.tan(c.fov*.5),H=w*.5,K=h*.5,m=c.view,outer=mode!=='inside';
  if(!softRaster||softRaster.w!==w||softRaster.h!==h){let im=ctx.createImageData(w,h);softRaster={w,h,im,pix:new Uint32Array(im.data.buffer),depth:new Float32Array(w*h)};}
  const {im,pix,depth}=softRaster;depth.fill(0);
- {for(let y=0;y<h;y++){let a=clamp((1-y/h)*.82+c.f[1]*.45,0,1),r=Math.round(96-67*a),g=Math.round(139-96*a),b=Math.round(168-95*a);pix.fill((255<<24)|(b<<16)|(g<<8)|r,y*w,(y+1)*w);}}
+ if(domeSession?.active)pix.fill(0);
+ else{for(let y=0;y<h;y++){let a=clamp((1-y/h)*.82+c.f[1]*.45,0,1),r=Math.round(96-67*a),g=Math.round(139-96*a),b=Math.round(168-95*a);pix.fill((255<<24)|(b<<16)|(g<<8)|r,y*w,(y+1)*w);}}
  for(let i=0,j=0;i<S.nv;i++,j+=3){let x=S.v[j],y=S.v[j+1],z=S.v[j+2],cx=m[0]*x+m[4]*y+m[8]*z+m[12],cy=m[1]*x+m[5]*y+m[9]*z+m[13],cz=-(m[2]*x+m[6]*y+m[10]*z+m[14]);S.cx[i]=cx;S.cy[i]=cy;S.cz[i]=cz;let iz=1/Math.max(near,cz),sx=H+cx*F*iz,sy=K-cy*F*iz;S.sx[i]=sx;S.sy[i]=sy;S.iz[i]=iz;S.out[i]=(cz<near?16:0)|(sx<0?1:0)|(sx>=w?2:0)|(sy<0?4:0)|(sy>=h?8:0);}
  function tri(ax,ay,az,bx,by,bz,cx,cy,cz,color){
   let x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx))),y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.ceil(Math.max(ay,by,cy)));
@@ -156,7 +266,7 @@ function renderSoftware(c,w,h,t){
   if(clip.length<3)continue;let p=clip.map(a=>[H+a[0]*F/a[2],K-a[1]*F/a[2],1/a[2]]);for(let k=1;k+1<p.length;k++)tri(...p[0],...p[k],...p[k+1],color);
  }
  function project(x,y,z){let a=m[0]*x+m[4]*y+m[8]*z+m[12],b=m[1]*x+m[5]*y+m[9]*z+m[13],d=-(m[2]*x+m[6]*y+m[10]*z+m[14]);return d>=near?[H+a*F/d,K-b*F/d,1/d]:null;}
- {
+ if(!domeSession?.active){
  for(let s of softStars){let p=project(s[0],s[1],s[2]);if(!p)continue;let x=Math.round(p[0]),y=Math.round(p[1]);if(x>=0&&x<w&&y>=0&&y<h&&depth[y*w+x]===0){let l=Math.round(150+s[3]*100);pix[y*w+x]=(255<<24)|(Math.min(255,l+15)<<16)|(l<<8)|Math.max(0,l-15);}}
  let moon=project(-29,46,-39);if(moon){let mx=moon[0],my=moon[1],r=F*moon[2]*1.65;for(let y=Math.max(0,Math.floor(my-r*2));y<=Math.min(h-1,Math.ceil(my+r*2));y++)for(let x=Math.max(0,Math.floor(mx-r*2));x<=Math.min(w-1,Math.ceil(mx+r*2));x++){let k=y*w+x,d=Math.hypot(x-mx,y-my)/r;if(depth[k]||d>2)continue;let a=d<1?.88:.2*Math.exp(-(d-1)*3),col=pix[k],rr=Math.round((col&255)*(1-a)+231*a),g=Math.round(((col>>8)&255)*(1-a)+245*a),b=Math.round(((col>>16)&255)*(1-a)+250*a);pix[k]=(255<<24)|(b<<16)|(g<<8)|rr;}}}
  // True 3D snowflakes: projected from animated world-space points, depth-tested.
